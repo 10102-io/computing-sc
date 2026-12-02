@@ -72,7 +72,7 @@
     "@openzeppelin/contracts@4": "4.9.6",
     "@openzeppelin/contracts-upgradeable@4": "4.9.6",
     "axios@0": "^0.34.0",
-    "ws@8": "^8.22.0",
+    "ws@8": "^8.23.0",
     "bn.js@4": "^4.12.5"
   }
 }
