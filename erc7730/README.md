@@ -18,16 +18,28 @@ needs one before wallets show it.
 | `calldata-ShieldVault.json` | `0xA1EA2F8C…76C38` (Shield Vault v2; deposits paused since 2026-11-11, exits work) | open, deposit, check-in, withdrawal request, cancel, execute, release, change, veto, held-share claim |
 | `calldata-ShieldVaultV3.json` | `0x1610DC8D…1EB59` (Shield Vault v3; every new holding since 2026-11-11) | the same ten functions as v2, worded for v3's fee: only a release to the beneficiaries takes one |
 
-In the registry on 2026-11-13: the first three, as merged in #3110. Submitted
-the same day and waiting for a maintainer's review:
+In the registry since 2026-12-03: the first three, as they stand here.
+They came in with #3110, and
+[PR #3147](https://github.com/ethereum/clear-signing-erc7730-registry/pull/3147)
+(branch `10102-followup` of the `10102-labs` fork, opened 2026-10-26) was
+approved by a maintainer and merged on 2026-12-03 with no change asked:
+held shares and who renews a legacy, and the legacy router's two new
+formats, `createLegacyV2WithMaxFee` and `releaseCreateFlag`. The app's
+create calls `createLegacyV2WithMaxFee` since 2026-11-09, and until this
+merge the registry had no format for it, so a hardware wallet showed a
+legacy create as raw data. A wallet shows the new formats once it has
+taken this version of the registry; that is not checked on a device. The
+three descriptors and their tests here are the merged ones byte for byte
+(read 2026-12-04 at the reviewed commit `8e936e5` and on the registry's
+`master`).
 
-- [PR #3147](https://github.com/ethereum/clear-signing-erc7730-registry/pull/3147)
-  (branch `10102-followup` of the `10102-labs` fork; open since
-  2026-10-26): held shares and who renews a legacy, and since 2026-11-13
-  the legacy router's two new formats, `createLegacyV2WithMaxFee` and
-  `releaseCreateFlag`. The app's create calls `createLegacyV2WithMaxFee`
-  since 2026-11-09, so until this is merged a hardware wallet shows a
-  legacy create as raw data;
+The reviewer left one suggestion that did not block the merge: the intent
+of the two creates could name the consent to the terms, which the
+transaction records. It rides the next submission
+(`computing/docs/DEFERRED.md`, `train-2026-11-followups`).
+
+Submitted 2026-11-13 and still waiting for a maintainer's review:
+
 - [PR #3223](https://github.com/ethereum/clear-signing-erc7730-registry/pull/3223)
   (branch `10102-shield-vault-v3`): the Shield Vault v3 descriptor. Until it
   is merged, a hardware wallet shows a v3 call as raw data.
@@ -43,8 +55,8 @@ behind gas-free check-ins and claims are a possible follow-up.
 
 Not described yet: the Safe legacy router (`0x7c7bf503…85038`: create,
 activation, the edits a Safe sends). Its upgrade of 2026-11-21 changed no
-described contract and no selector, so the four descriptors and the two
-open submissions stand as they are.
+described contract and no selector, so the four descriptors stand as they
+are: the three in the registry and the one in #3223.
 
 ## Regenerating
 
@@ -55,8 +67,8 @@ router it names `0x4251A1EC…3F8DC`, the implementation the timelock
 installed on 2026-11-18; its ABI is the same, fragment for fragment, as
 that of `0x8F897128…974eb` (2026-11-13) and of `0xe3d1bc20…706A1`
 (2026-11-07), so the descriptor held before and after each of those
-upgrades and the two open submissions need no change. For the timelock
-router it still names the
+upgrades, and #3147 was merged with the files as they were. For the
+timelock router it still names the
 implementation of the October submission: the functions described are
 unchanged in the live one (the linter checks the descriptor against the
 live implementation), and the next change to that descriptor moves it.

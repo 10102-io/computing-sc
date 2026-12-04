@@ -21,6 +21,30 @@ the headline story lives.
   [`computing/CHANGELOG.md`](../computing/CHANGELOG.md). This file only
   records what lands in the **contracts** repo and on-chain.
 
+## 2026-12-03: The legacy create the app sends is in the clear-signing registry
+
+[No contract or on-chain change.]
+
+- **The registry has the three first descriptors as they stand here**
+  since 2026-12-03 14:45 UTC.
+  [PR #3147](https://github.com/ethereum/clear-signing-erc7730-registry/pull/3147),
+  open since 2026-10-26, was approved by a maintainer against the
+  verified source and merged with no change asked: the legacy router's
+  `createLegacyV2WithMaxFee` (the create the app sends since 2026-11-09,
+  which had no format in the registry until now) and `releaseCreateFlag`,
+  the Shield Vault's held-shares mask, and the auto-renew switch saying
+  who renews. The files here are the merged ones byte for byte
+  (`erc7730/README.md`). A wallet shows the new formats once it has taken
+  this version of the registry; that is not checked on a device.
+- **One suggestion of the reviewer rides the next submission**: the
+  intent of the two creates could name the consent to the terms, which
+  the transaction records (`computing/docs/DEFERRED.md`,
+  `train-2026-11-followups`).
+- **Shield Vault v3 still waits**:
+  [PR #3223](https://github.com/ethereum/clear-signing-erc7730-registry/pull/3223)
+  has every automated check green since 2026-11-13 and no review yet, so
+  a hardware wallet shows a v3 call as raw data.
+
 ## 2026-11-25 — The governance Safe is 2 of 3
 
 [No contract changed. A setting of the Safe, made by the founder on both
