@@ -33,6 +33,9 @@ forge test --match-path "test/foundry/**" -vv   # needs Foundry v1.8.6
 slither contracts/shield/ShieldVault.sol --compile-force-framework solc --solc-remaps "@openzeppelin=node_modules/@openzeppelin" --solc-args "--via-ir --optimize --optimize-runs 200 --evm-version cancun" --filter-paths node_modules --triage-database slither.db.json --fail-medium   # and ShieldVaultV3.sol
 ```
 
+Which of these to run for which change, the comparisons and the walks on a
+local fork, and what a pass cannot prove: `.claude/skills/verify/SKILL.md`.
+
 CI (`.github/workflows/security.yml`, since 2026-10-29) runs the Hardhat
 suite, the `deployments/` pointer audit, coverage with thresholds for
 ShieldVault (v2 and v3) and the registry, Slither, and the Foundry fuzz and

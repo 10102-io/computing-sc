@@ -24,11 +24,19 @@ import { artifacts } from "hardhat";
 const DEFAULT = "contracts/forwarding/TransferLegacyEOAContract.sol:TransferEOALegacy";
 
 function findSolc(version: string): string {
-  const root = path.join(process.env.LOCALAPPDATA ?? path.join(os.homedir(), ".cache"), "hardhat-nodejs", "Cache", "compilers-v2");
-  for (const platform of fs.existsSync(root) ? fs.readdirSync(root) : []) {
-    const dir = path.join(root, platform);
-    const hit = fs.readdirSync(dir).find((f) => f.includes(`v${version}+`) && !f.endsWith(".does.not.work"));
-    if (hit) return path.join(dir, hit);
+  // Where Hardhat keeps its compilers: Windows, Linux, macOS.
+  const caches = [
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "hardhat-nodejs", "Cache") : "",
+    path.join(os.homedir(), ".cache", "hardhat-nodejs"),
+    path.join(os.homedir(), "Library", "Caches", "hardhat-nodejs"),
+  ].filter(Boolean);
+  for (const cache of caches) {
+    const root = path.join(cache, "compilers-v2");
+    for (const platform of fs.existsSync(root) ? fs.readdirSync(root) : []) {
+      const dir = path.join(root, platform);
+      const hit = fs.readdirSync(dir).find((f) => f.includes(`v${version}+`) && !f.endsWith(".does.not.work"));
+      if (hit) return path.join(dir, hit);
+    }
   }
   throw new Error(`solc ${version} not found in the Hardhat compiler cache; run npx hardhat compile first.`);
 }
