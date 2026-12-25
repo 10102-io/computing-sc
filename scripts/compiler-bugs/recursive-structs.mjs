@@ -5,100 +5,37 @@
 // struct that holds a dynamically-sized array of its own type, directly or
 // through other structs. No such struct, no such copy.
 //
-// Read-only, no network, no key. Sources scanned:
-//   - the compiler inputs of everything deployed with hardhat-deploy
-//     (deployments/<network>/solcInputs/*.json: ours, OpenZeppelin, Safe,
-//     Chainlink, Uniswap, the proxies), every version;
-//   - the compiler inputs of the current build (artifacts/build-info/*.json,
-//     present after `npx hardhat compile`);
-//   - the sources inside the artifacts hardhat-deploy ships (the proxies and
-//     the ProxyAdmin on the chain are that bytecode);
-//   - contracts/ as it is in the working tree, and every version of every
-//     Solidity file in the repository's history (git, all refs).
+// Read-only, no key. The sources scanned are every source we ever compiled
+// (every-source.mjs): the recorded compiler inputs, the current build, the
+// artifacts hardhat-deploy ships, the tree and every version of every
+// Solidity file in the repository's history. No network, unless addresses
+// are given: then the sources of each contract's verified input are added
+// (Sourcify, or the work folder), for a contract whose dependencies were
+// of another version than any recorded input holds.
 // The check errs on the side of reporting: a struct counts as referring to
 // another when the other's name appears anywhere in its body (a mapping
 // value, an array element, a plain member), and names are matched across
 // files. A cycle reported here is read by hand; none means not affected.
 //
 //   node scripts/compiler-bugs/recursive-structs.mjs
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+//   node scripts/compiler-bugs/recursive-structs.mjs <address>...
+import { everySource, strip } from "./every-source.mjs";
 
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const sources = new Map(); // content -> one label (identical files are scanned once)
-const add = (label, content) => {
-  if (typeof content === "string" && !sources.has(content)) sources.set(content, label);
-};
-
-let inputs = 0;
-const readInput = (file, label) => {
-  const json = JSON.parse(fs.readFileSync(file, "utf8"));
-  const srcs = json.sources ?? json.input?.sources ?? {};
-  for (const [name, s] of Object.entries(srcs)) add(`${label}:${name}`, s.content);
-  inputs += 1;
-};
-const deployments = path.join(root, "deployments");
-for (const net of fs.existsSync(deployments) ? fs.readdirSync(deployments) : []) {
-  const dir = path.join(deployments, net, "solcInputs");
-  if (!fs.existsSync(dir)) continue;
-  for (const f of fs.readdirSync(dir)) if (f.endsWith(".json")) readInput(path.join(dir, f), `${net}/${f.slice(0, 8)}`);
-}
-const buildInfo = path.join(root, "artifacts", "build-info");
-for (const f of fs.existsSync(buildInfo) ? fs.readdirSync(buildInfo) : []) {
-  if (f.endsWith(".json")) readInput(path.join(buildInfo, f), `build/${f.slice(0, 8)}`);
-}
-// The proxies and the ProxyAdmin are bytecode hardhat-deploy ships; its
-// artifacts carry their sources.
-const shipped = path.join(root, "node_modules", "hardhat-deploy", "extendedArtifacts");
-let shippedArtifacts = 0;
-for (const f of fs.existsSync(shipped) ? fs.readdirSync(shipped) : []) {
-  if (!f.endsWith(".json")) continue;
-  const { metadata } = JSON.parse(fs.readFileSync(path.join(shipped, f), "utf8"));
-  if (typeof metadata !== "string") continue;
-  for (const [name, s] of Object.entries(JSON.parse(metadata).sources ?? {})) add(`hardhat-deploy/${f}:${name}`, s.content);
-  shippedArtifacts += 1;
-}
-const walk = (dir) => {
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, e.name);
-    if (e.isDirectory()) walk(full);
-    else if (e.name.endsWith(".sol")) add(`tree:${path.relative(root, full).replace(/\\/g, "/")}`, fs.readFileSync(full, "utf8"));
-  }
-};
-walk(path.join(root, "contracts"));
-
-// Every version of every Solidity file the repository ever held (contracts
-// deployed by script were built from the tree of their day, not from a
-// recorded input).
-let history = 0;
-const list = spawnSync("git", ["rev-list", "--all", "--objects", "--", "contracts"], { cwd: root, encoding: "utf8", maxBuffer: 1 << 28 });
-if (list.status === 0) {
-  const blobs = new Map();
-  for (const line of list.stdout.split("\n")) {
-    const at = line.indexOf(" ");
-    if (at > 0 && line.endsWith(".sol")) blobs.set(line.slice(0, at), line.slice(at + 1));
-  }
-  const out = spawnSync("git", ["cat-file", "--batch"], { cwd: root, input: [...blobs.keys()].join("\n") + "\n", maxBuffer: 1 << 30 }).stdout;
-  let pos = 0;
-  while (out && pos < out.length) {
-    const eol = out.indexOf(10, pos);
-    const [sha, type, size] = out.subarray(pos, eol).toString("utf8").split(" ");
-    if (type !== "blob") break;
-    add(`history:${blobs.get(sha)}@${sha.slice(0, 8)}`, out.subarray(eol + 1, eol + 1 + Number(size)).toString("utf8"));
-    history += 1;
-    pos = eol + 1 + Number(size) + 1;
+const { sources, inputs, shippedArtifacts, history } = everySource();
+const addresses = process.argv.slice(2);
+let verifiedSources = 0;
+if (addresses.length) {
+  const { inputOf } = await import("./env.mjs");
+  for (const address of addresses) {
+    const record = await inputOf(address);
+    for (const [name, s] of Object.entries(record.stdJsonInput.sources)) {
+      verifiedSources += 1;
+      if (typeof s.content === "string" && !sources.has(s.content)) sources.set(s.content, `${address}:${name}`);
+    }
   }
 }
 
-// Comments and strings out, then every `struct Name { body }` (a struct body holds no braces).
-const strip = (code) =>
-  code
-    .replace(/\/\*[\s\S]*?\*\//g, " ")
-    .replace(/\/\/[^\n]*/g, " ")
-    .replace(/"(?:[^"\\\n]|\\.)*"/g, '""')
-    .replace(/'(?:[^'\\\n]|\\.)*'/g, "''");
+// Comments and strings out (strip), then every `struct Name { body }` (a struct body holds no braces).
 const search = (files) => {
   const structs = new Map(); // name -> { bodies: [..], where: [..] }
   for (const [content, label] of files) {
@@ -144,7 +81,9 @@ if (planted.join() !== "Left,Right,Tree") throw new Error(`The struct search is 
 const { structs, names, edges, recursive } = search(sources);
 
 console.log(
-  `${inputs} compiler inputs, ${shippedArtifacts} artifacts shipped by hardhat-deploy, the tree and ${history} file versions from the repository's history: ${sources.size} distinct source files, ${names.length} struct names.`,
+  `${inputs} compiler inputs, ${shippedArtifacts} artifacts shipped by hardhat-deploy, the tree and ${history} file versions from the repository's history${
+    addresses.length ? `, and the ${verifiedSources} sources of the verified inputs of ${addresses.length} contracts` : ""
+  }: ${sources.size} distinct source files, ${names.length} struct names.`,
 );
 if (recursive.length === 0) {
   console.log("No struct refers to its own type, directly or through other structs: the recursive struct copy bug has nothing to act on.");

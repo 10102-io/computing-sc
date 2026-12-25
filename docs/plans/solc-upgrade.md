@@ -30,13 +30,19 @@
 
 ## If contracts are deployed again: 0.8.35 to 0.8.39 (planned 2026-11-12, release updated 2026-11-19)
 
-0.8.35 has eight known bugs today, 0.8.39 (2026-11-19) has none; 0.8.38
-(2026-10-22), the release this plan named first, now carries the two
-recursive struct entries that came with 0.8.39. None of the eight is found
-to apply to what is deployed (`docs/security/compiler-known-bugs.md`), so
-nothing is redeployed for this: the bump comes with the next deploy of
-contracts, if there is one, for the contracts it deploys. Legacies that
-exist keep their code.
+0.8.35 has eleven known bugs today (2026-12-24). 0.8.39 (2026-11-19) had
+none when it came out and has three now, and 0.9.0 (2026-12-08), the
+latest release, has two of those three; they are fixed in 0.9.1, which is
+not released, so no release has an empty list. 0.8.38 (2026-10-22), the
+release this plan named first, also carries the two recursive struct
+entries that came with 0.8.39. None of the eleven is found to apply to
+what is deployed, and the three that 0.8.39 still has change nothing in
+the current tree, under 0.8.35, 0.8.39 or 0.9.0
+(`docs/security/compiler-known-bugs.md`, section 11), so nothing is
+redeployed for this: the bump comes with the next deploy of contracts, if
+there is one, for the contracts it deploys. Legacies that exist keep
+their code. 0.9.0 is a breaking release: the tree's own files name 0.8.35
+and its dependencies `^0.8`, so it is not a version bump.
 
 The Safe legacy fix of 2026-11-19 (two implementations,
 `docs/plans/safe-legacy-guard-2026-11.md`) did not take the bump with it,

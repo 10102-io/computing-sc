@@ -5,3 +5,6 @@ docs/tos/*.md text eol=lf
 # The ERC-7730 registry requires LF; these folders are copied into it as is.
 erc7730/registry/** text eol=lf
 erc7730/tooling/expected/** text eol=lf
+# Run under bash and applied with git on Linux or WSL (scripts/compiler-bugs/build-fixed-solc.sh).
+scripts/compiler-bugs/*.sh text eol=lf
+scripts/compiler-bugs/patches/*.patch text eol=lf

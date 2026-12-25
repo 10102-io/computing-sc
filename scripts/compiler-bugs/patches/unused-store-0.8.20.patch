@@ -1,0 +1,114 @@
+The fix of UnusedStoreEliminatorStaleOverlap (argotorg/solidity commit
+719d1e32aa7599480c787cdc5a60b929b862f719, in solc 0.9.1) carried to the
+source of solc 0.8.20, for build-fixed-solc.sh. The change is the upstream
+one; only the names differ that the older source uses (YulString for
+YulName, count() for contains(), one store map per location). Derived from
+the Solidity compiler's source and under its licence, GPL-3.0.
+
+diff --git a/libyul/optimiser/UnusedStoreBase.cpp b/libyul/optimiser/UnusedStoreBase.cpp
+index c31fda89c..26d00a30b 100644
+--- a/libyul/optimiser/UnusedStoreBase.cpp
++++ b/libyul/optimiser/UnusedStoreBase.cpp
+@@ -109,6 +109,7 @@ void UnusedStoreBase::operator()(ForLoop const& _forLoop)
+ 	if (m_forLoopNestingDepth < 6)
+ 	{
+ 		// Do the second run only for small nesting depths to avoid horrible runtime.
++		atLoopBackEdge(_forLoop);
+ 		ActiveStores oneRun{m_activeStores};
+ 
+ 		(*this)(_forLoop.body);
+diff --git a/libyul/optimiser/UnusedStoreBase.h b/libyul/optimiser/UnusedStoreBase.h
+index 0d618d8d2..7dd58a1f5 100644
+--- a/libyul/optimiser/UnusedStoreBase.h
++++ b/libyul/optimiser/UnusedStoreBase.h
+@@ -70,6 +70,11 @@ protected:
+ 	/// This function is called right before the scoped restore of the function definition.
+ 	virtual void finalizeFunctionDefinition(FunctionDefinition const& /*_functionDefinition*/) {}
+ 
++	/// This function is called at the back edge of a for loop, i.e. right before its body is
++	/// visited the second time. It is not called for loops for which shortcutNestedLoop is called,
++	/// so anything it does that has to hold for every loop must also be done by shortcutNestedLoop.
++	virtual void atLoopBackEdge(ForLoop const& /*_forLoop*/) {}
++
+ 	/// Joins the assignment mapping of @a _source into @a _target according to the rules laid out
+ 	/// above.
+ 	/// Will destroy @a _source.
+diff --git a/libyul/optimiser/UnusedStoreEliminator.cpp b/libyul/optimiser/UnusedStoreEliminator.cpp
+index 2c3d03e4e..c80a53266 100644
+--- a/libyul/optimiser/UnusedStoreEliminator.cpp
++++ b/libyul/optimiser/UnusedStoreEliminator.cpp
+@@ -26,6 +26,7 @@
+ #include <libyul/optimiser/OptimizerUtilities.h>
+ #include <libyul/optimiser/Semantics.h>
+ #include <libyul/optimiser/SSAValueTracker.h>
++#include <libyul/optimiser/NameCollector.h>
+ #include <libyul/optimiser/DataFlowAnalyzer.h>
+ #include <libyul/optimiser/KnowledgeBase.h>
+ #include <libyul/ControlFlowSideEffectsCollector.h>
+@@ -61,7 +62,16 @@ void UnusedStoreEliminator::run(OptimiserStepContext& _context, Block& _ast)
+ 	ssaValues(_ast);
+ 	map<YulString, AssignedValue> values;
+ 	for (auto const& [name, expression]: ssaValues.values())
+-		values[name] = AssignedValue{expression, {}};
++	{
++		// The knowledge base evaluates values lazily. A value that references a variable which is
++		// reassigned somewhere would be evaluated with the value that variable has at the point of use
++		// instead of the one it had at the declaration. So we treat such values as unknown.
++		bool const referencesOnlySSAVariables = !expression || ranges::all_of(
++			VariableReferencesCounter::countReferences(*expression),
++			[&](auto const& _reference) { return ssaValues.values().count(_reference.first) != 0; }
++		);
++		values[name] = AssignedValue{referencesOnlySSAVariables ? expression : nullptr, {}};
++	}
+ 	Expression const zeroLiteral{Literal{{}, LiteralKind::Number, YulString{"0"}, {}}};
+ 	Expression const oneLiteral{Literal{{}, LiteralKind::Number, YulString{"1"}, {}}};
+ 	Expression const thirtyTwoLiteral{Literal{{}, LiteralKind::Number, YulString{"32"}, {}}};
+@@ -136,6 +146,36 @@ void UnusedStoreEliminator::operator()(FunctionDefinition const& _functionDefini
+ 	UnusedStoreBase::operator()(_functionDefinition);
+ }
+ 
++void UnusedStoreEliminator::atLoopBackEdge(ForLoop const& _forLoop)
++{
++	if (activeMemoryStores().empty() && activeStorageStores().empty())
++		return;
++
++	// Variables declared inside the loop have the same name but a different value in each iteration.
++	// The offset or length of a store that is still active at the back edge might refer to such a variable.
++	// It was valid in the iteration in which the store was executed, but cannot be compared to the
++	// operations of the following iterations, so we have to assume that the store is used.
++	std::set<YulString> const varsDeclaredInLoop =
++		NameCollector(_forLoop.body, NameCollector::OnlyVariables).names() +
++		NameCollector(_forLoop.post, NameCollector::OnlyVariables).names();
++	auto const refersToLoopVariable = [&](Operation const& _operation) {
++		if (_operation.start && varsDeclaredInLoop.count(*_operation.start))
++			return true;
++		if (_operation.length && varsDeclaredInLoop.count(*_operation.length))
++			return true;
++		return false;
++	};
++	for (auto* active: {&activeMemoryStores(), &activeStorageStores()})
++		for (auto it = active->begin(); it != active->end();)
++			if (refersToLoopVariable(m_storeOperations.at(*it)))
++			{
++				m_usedStores.insert(*it);
++				it = active->erase(it);
++			}
++			else
++				++it;
++}
++
+ 
+ void UnusedStoreEliminator::operator()(Leave const&)
+ {
+diff --git a/libyul/optimiser/UnusedStoreEliminator.h b/libyul/optimiser/UnusedStoreEliminator.h
+index 89dbabd78..c5c697042 100644
+--- a/libyul/optimiser/UnusedStoreEliminator.h
++++ b/libyul/optimiser/UnusedStoreEliminator.h
+@@ -104,6 +104,7 @@ private:
+ 	{
+ 		markActiveAsUsed();
+ 	}
++	void atLoopBackEdge(ForLoop const& _forLoop) override;
+ 
+ 	std::vector<Operation> operationsFromFunctionCall(FunctionCall const& _functionCall) const;
+ 	void applyOperation(Operation const& _operation);

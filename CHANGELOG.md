@@ -21,6 +21,41 @@ the headline story lives.
   [`computing/CHANGELOG.md`](../computing/CHANGELOG.md). This file only
   records what lands in the **contracts** repo and on-chain.
 
+## 2026-12-25: Three new compiler bugs checked for every mainnet contract
+
+[No contract or bytecode change.]
+
+- **None of the three bugs the compiler team added to its list since
+  2026-11-19 is found to apply to a contract of ours**, on mainnet or in
+  this tree (`docs/security/compiler-known-bugs.md` section 11, run on
+  2026-12-24 against the list as of solc 0.9.0). One needs the old ABI
+  coder, which no source we ever compiled names. The other two sit in the
+  optimizer and in the assembler, and for them the check that settles it
+  was run: each compiler release we use was built from its own source
+  with the fix and nothing else, and the code comes out the same, byte
+  for byte, for the 47 contracts on mainnet, each rebuilt to the bytes on
+  the chain first, and for the 68 of the tree under 0.8.35, 0.8.39 and
+  0.9.0. The builds and the comparison are
+  `scripts/compiler-bugs/build-fixed-solc.sh` and `fixed-solc-diff.mjs`.
+- **The implementations a proxy of ours was upgraded away from are in the
+  document** (section 2.4): 37, found in the history of the repository's
+  own records. 33 have a compiler input, equal the chain and went
+  through the same checks; for two of them the optimizer bug fixed in
+  0.8.38 is not answered. Four have no input and are not checked against
+  anything; the section says what is known of each. The census is that of 2026-12-24
+  (49 legacies), with two corrections: the sunset Safe transfer router's
+  implementation and proxy had been left out (it never created a
+  legacy), and two superseded verifier implementations were built with
+  solc 0.8.22, which the document had said of none.
+- **What stays open is said there**: the optimizer bug fixed in 0.8.38 is
+  still answered by an indication. The unreleased 0.9.1 also holds two
+  corrections that are not on the list. Built in once, they change the
+  code of one contract, `Banner`, where an index is masked once more; it
+  has no stray bits to lose (section 11).
+- axios 0.36.0 under hardhat-deploy (GHSA-26pv-57r2-4g6r), tooling only:
+  its two verify tasks are the only code that calls it. A clean compile
+  writes the same artifacts before and after.
+
 ## 2026-12-03: The legacy create the app sends is in the clear-signing registry
 
 [No contract or on-chain change.]

@@ -52,6 +52,17 @@ export function nativeSolc(version) {
   );
 }
 
+/**
+ * A release built from source with the fix of one known bug applied and
+ * nothing else changed (build-fixed-solc.sh): "unused-store" or
+ * "nested-subassembly", the two bugs fixed in solc 0.9.1.
+ */
+export function fixedSolc(version, fix) {
+  const file = join(work, "solc", `solc-v${version}-fixed-${fix}`);
+  if (!existsSync(file)) throw new Error(`${file} not found: scripts/compiler-bugs/build-fixed-solc.sh ${version}`);
+  return file;
+}
+
 /** The compiler team's two nightly builds around the 0.8.38 optimizer fix (get-compilers.mjs nightly). */
 export const NIGHTLY = {
   before: "soljson-v0.8.38-nightly.2026.10.13+commit.ce5702db.js",
@@ -95,11 +106,13 @@ export function nightlyMeta(solc) {
 }
 
 /**
- * What three known bugs need in the source text, counted over every source
+ * What five known bugs need in the source text, counted over every source
  * of a compiler input, dependencies included (comments stripped):
  * `require(cond, Err({name: value}))` (MisorderedNamedParametersInRequireWithCustomErrors),
- * a `layout at` storage specifier (InheritanceOrderReversalOnStorageEndWarning)
- * and Yul's `verbatim` (VerbatimInvalidDeduplication).
+ * a `layout at` storage specifier (InheritanceOrderReversalOnStorageEndWarning),
+ * Yul's `verbatim` (VerbatimInvalidDeduplication),
+ * `type(C).runtimeCode` (NestedSubassemblyOffsetTruncation)
+ * and `pragma abicoder v1` (ABIDecodeStaticArrayMemoryAliasing; v2 is the default since 0.8.0).
  */
 export function sourcePatterns(sources) {
   const text = Object.values(sources).map((s) => (s.content ?? "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/[^\n]*/gm, "$1"));
@@ -108,6 +121,8 @@ export function sourcePatterns(sources) {
     namedErrorInRequire: count(/\brequire\s*\([^;]*?,\s*[A-Za-z_][\w.]*\s*\(\s*\{/g),
     layoutAt: count(/\blayout\s+at\b/g),
     verbatim: count(/\bverbatim_\d+i_\d+o\b/g),
+    runtimeCode: count(/\.\s*runtimeCode\b/g),
+    abicoderV1: count(/\bpragma\s+abicoder\s+v1\b/g),
   };
 }
 {
@@ -115,14 +130,14 @@ export function sourcePatterns(sources) {
   const planted = sourcePatterns({
     a: {
       content:
-        'contract C layout at 5 { function f(uint x) external { require(x > 1,\n  Bad({b: 1, a: 2})); assembly { let y := verbatim_0i_1o(hex"00") } } }',
+        'pragma abicoder v1;\ncontract C layout at 5 { function f(uint x) external { require(x > 1,\n  Bad({b: 1, a: 2})); assembly { let y := verbatim_0i_1o(hex"00") } bytes memory r = type(D)\n  .runtimeCode; } }',
     },
     b: {
       content:
-        '// require(x, Bad({a: 1})); layout at 1\n/* verbatim_0i_0o */ contract D { function g(uint x) external { require(x > 1, "no"); revert Bad({a: 1}); } }',
+        '// require(x, Bad({a: 1})); layout at 1 pragma abicoder v1; type(D).runtimeCode\n/* verbatim_0i_0o */ pragma abicoder v2; contract D { function g(uint x) external { require(x > 1, "no"); revert Bad({a: 1}); bytes memory c = type(D).creationCode; } }',
     },
   });
-  if (planted.namedErrorInRequire !== 1 || planted.layoutAt !== 1 || planted.verbatim !== 1)
+  if (planted.namedErrorInRequire !== 1 || planted.layoutAt !== 1 || planted.verbatim !== 1 || planted.runtimeCode !== 1 || planted.abicoderV1 !== 1)
     throw new Error(`source patterns broken: ${JSON.stringify(planted)}`);
 }
 

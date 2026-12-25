@@ -87,7 +87,7 @@ you add is still the whole safety net for that path.
   evidence (`docs/security/tooling-report.md`): internally reviewed and
   tooling-verified, still not independently audited.
 - Compilers on mainnet: solc 0.8.35 for everything deployed since
-  2026-07-27, 0.8.20 before (34 of the 48 legacies run 0.8.20 code for
+  2026-07-27, 0.8.20 before (34 of the 49 legacies run 0.8.20 code for
   good), 0.8.10 for hardhat-deploy's proxies. Every known compiler bug of
   those versions is assessed in `docs/security/compiler-known-bugs.md`
   (2026-11-12): each contract rebuilt to the bytes on the chain, none found
@@ -96,7 +96,10 @@ you add is still the whole safety net for that path.
   indication (the compiler team's nightly comparison), not a proof. On a
   new solc release or compiler bug notice, run
   `scripts/compiler-bugs/known-bugs.mjs` first (2026-11-19: 0.8.39 came
-  with two new entries, assessed the same day). No further contract train
+  with two new entries, assessed the same day; 2026-12-24: three more,
+  two of them answered by building each release with the fix alone,
+  `scripts/compiler-bugs/build-fixed-solc.sh`, and the superseded
+  implementations added). No further contract train
   is planned; contracts deployed again compile with 0.8.39 or later
   (`docs/plans/solc-upgrade.md`).
 - Proxies are hardhat-deploy `OptimizedTransparentProxy` behind

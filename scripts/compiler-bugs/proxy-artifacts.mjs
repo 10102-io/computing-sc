@@ -5,7 +5,11 @@
 // from the one immutable (the admin), which must hold the DefaultProxyAdmin
 // address, and the ProxyAdmin equals its artifact exactly.
 //
+// A proxy that contract-addresses.json no longer names (the sunset
+// TransferLegacyRouter) is given by address after the network.
+//
 //   node scripts/compiler-bugs/proxy-artifacts.mjs mainnet
+//   node scripts/compiler-bugs/proxy-artifacts.mjs mainnet 0x7e173738f0be8b4bdba28cf91b0f5b0263aa4b0c
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -34,6 +38,7 @@ const NEEDS = {
     /^\s*(bytes|string|[\w.]+\s*\[\d*\])\s+(public\s+|private\s+|internal\s+)?\w+\s*(=[^;]*)?;/gm,
   "override with parameters (DataLocationChangeInInternalOverride)": /function\s+\w+\s*\([^)]+\)[^{;]*\boverride\b/g,
   "struct with an array member (OverlappingRecursiveStorageStructCopyCorruption)": /\bstruct\s+\w+\s*\{[^{}]*\[[^{}]*\}/g,
+  "pragma abicoder v1 (ABIDecodeStaticArrayMemoryAliasing; v2 is the default since 0.8.0)": /\bpragma\s+abicoder\s+v1\b/g,
 };
 for (const [name, artifact] of [
   ["OptimizedTransparentUpgradeableProxy", proxyArtifact],
@@ -59,7 +64,8 @@ const shippedProxy = proxyArtifact.deployedBytecode.slice(2).toLowerCase();
 const adminWord = admin.slice(2).toLowerCase().padStart(64, "0");
 let proxies = 0;
 let bad = adminSame ? 0 : 1;
-for (const [name, entry] of Object.entries(record)) {
+const given = process.argv.slice(3).map((address) => ["given by address", { address }]);
+for (const [name, entry] of [...Object.entries(record), ...given]) {
   const address = entry?.address;
   if (typeof address !== "string") continue;
   const impl = await rpc("eth_getStorageAt", [address, IMPL_SLOT, "latest"], network);
